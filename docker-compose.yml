@@ -6,6 +6,8 @@ services:
       WATCHFILES_FORCE_POLLING: "true"
       FIXED_LIMIT: "5"
       FIXED_WINDOW_SECONDS: "10"
+      SLIDING_LIMIT: "5"
+      SLIDING_WINDOW_SECONDS: "10"
     ports:
       - "8000:8000"
     volumes:

@@ -1,23 +1,13 @@
-from app.rate_limit import check_fixed_window
 from fastapi import FastAPI, Header
 from fastapi.responses import JSONResponse
+
+from app.rate_limit import Decision, check_fixed_window, check_sliding_window
 from app.redis_client import redis_is_up
 
 app = FastAPI(title="API Rate Limiter")
 
-@app.get("/health")
-def health():
-    return {"status": "ok", "redis": "up" if redis_is_up() else "down"}
 
-
-@app.get("/hello")
-def hello():
-    return {"message": "Hello! This route has no limit yet."}
-
-@app.get("/fixed/hello")
-def fixed_hello(x_user: str = Header(default="guest")):
-    decision = check_fixed_window(x_user)
-
+def build_reply(decision: Decision, message: str) -> JSONResponse:
     headers = {
         "X-RateLimit-Limit": str(decision.limit),
         "X-RateLimit-Remaining": str(decision.remaining),
@@ -32,7 +22,26 @@ def fixed_hello(x_user: str = Header(default="guest")):
             headers=headers,
         )
 
-    return JSONResponse(
-        content={"message": f"Hello {x_user}! Fixed window says OK."},
-        headers=headers,
-    )
+    return JSONResponse(content={"message": message}, headers=headers)
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok", "redis": "up" if redis_is_up() else "down"}
+
+
+@app.get("/hello")
+def hello():
+    return {"message": "Hello! This route has no limit yet."}
+
+
+@app.get("/fixed/hello")
+def fixed_hello(x_user: str = Header(default="guest")):
+    decision = check_fixed_window(x_user)
+    return build_reply(decision, f"Hello {x_user}! Fixed window says OK.")
+
+
+@app.get("/sliding/hello")
+def sliding_hello(x_user: str = Header(default="guest")):
+    decision = check_sliding_window(x_user)
+    return build_reply(decision, f"Hello {x_user}! Sliding window says OK.")
