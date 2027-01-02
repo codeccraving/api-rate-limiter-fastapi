@@ -12,6 +12,9 @@ FIXED_WINDOW_SECONDS = int(os.environ.get("FIXED_WINDOW_SECONDS", "10"))
 SLIDING_LIMIT = int(os.environ.get("SLIDING_LIMIT", "5"))
 SLIDING_WINDOW_SECONDS = int(os.environ.get("SLIDING_WINDOW_SECONDS", "10"))
 
+BUCKET_CAPACITY = int(os.environ.get("BUCKET_CAPACITY", "5"))
+BUCKET_REFILL_SECONDS = float(os.environ.get("BUCKET_REFILL_SECONDS", "2"))
+
 @dataclass
 class Decision:
     allowed: bool
@@ -70,5 +73,40 @@ def check_sliding_window(user: str) -> Decision:
         allowed=allowed,
         limit=SLIDING_LIMIT,
         remaining=max(0, SLIDING_LIMIT - count),
+        retry_after=retry_after,
+    )
+
+def check_token_bucket(user: str) -> Decision:
+    now = time.time()
+    key = f"rl:bucket:{user}"
+
+    saved = redis_client.hgetall(key)
+    if saved:
+        tokens = float(saved["tokens"])
+        last = float(saved["last"])
+    else:
+        # A new person starts with a full bucket
+        tokens = float(BUCKET_CAPACITY)
+        last = now
+
+    # Add the coins that arrived since the last visit, but never overfill
+    tokens = min(BUCKET_CAPACITY, tokens + (now - last) / BUCKET_REFILL_SECONDS)
+
+    allowed = tokens >= 1
+    if allowed:
+        tokens -= 1
+
+    pipe = redis_client.pipeline()
+    pipe.hset(key, mapping={"tokens": tokens, "last": now})
+    pipe.expire(key, math.ceil(BUCKET_CAPACITY * BUCKET_REFILL_SECONDS))
+    pipe.execute()
+
+    # How long until there is at least one whole coin
+    retry_after = 0 if tokens >= 1 else math.ceil((1 - tokens) * BUCKET_REFILL_SECONDS)
+
+    return Decision(
+        allowed=allowed,
+        limit=BUCKET_CAPACITY,
+        remaining=int(tokens),
         retry_after=retry_after,
     )

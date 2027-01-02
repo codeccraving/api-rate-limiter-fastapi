@@ -1,7 +1,7 @@
 from fastapi import FastAPI, Header
 from fastapi.responses import JSONResponse
 
-from app.rate_limit import Decision, check_fixed_window, check_sliding_window
+from app.rate_limit import Decision, check_fixed_window, check_sliding_window, check_token_bucket
 from app.redis_client import redis_is_up
 
 app = FastAPI(title="API Rate Limiter")
@@ -45,3 +45,8 @@ def fixed_hello(x_user: str = Header(default="guest")):
 def sliding_hello(x_user: str = Header(default="guest")):
     decision = check_sliding_window(x_user)
     return build_reply(decision, f"Hello {x_user}! Sliding window says OK.")
+
+@app.get("/bucket/hello")
+def bucket_hello(x_user: str = Header(default="guest")):
+    decision = check_token_bucket(x_user)
+    return build_reply(decision, f"Hello {x_user}! Token bucket says OK.")

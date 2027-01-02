@@ -8,6 +8,8 @@ services:
       FIXED_WINDOW_SECONDS: "10"
       SLIDING_LIMIT: "5"
       SLIDING_WINDOW_SECONDS: "10"
+      BUCKET_CAPACITY: "5"
+      BUCKET_REFILL_SECONDS: "2"
     ports:
       - "8000:8000"
     volumes:
